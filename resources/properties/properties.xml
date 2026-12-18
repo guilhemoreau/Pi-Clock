@@ -1,0 +1,8 @@
+<properties>
+    <!-- 0 Negative, 1 Paper, 2 Ocean, 3 Mono, 4 Black &amp; White (see tools/gen_themes.py) -->
+    <property id="theme" type="number">0</property>
+    <!-- disc order, outer to centre: 0 D H M S, 1 S M H D, 2 H M S D, 3 M H S D -->
+    <property id="order" type="number">0</property>
+    <!-- MIP watches with CIQ 3.2+: seconds pie keeps running while asleep -->
+    <property id="liveSec" type="boolean">true</property>
+</properties>

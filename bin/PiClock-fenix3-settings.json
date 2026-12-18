@@ -1,0 +1,79 @@
+{
+  "settings" : [ {
+    "key" : "theme",
+    "valueType" : "number",
+    "defaultValue" : 0,
+    "configTitle" : "ThemeTitle",
+    "configPrompt" : null,
+    "configType" : "list",
+    "configError" : null,
+    "configHelpUrl" : null,
+    "configReadonly" : false,
+    "configRequired" : false,
+    "configOptions" : [ {
+      "display" : "ThemeNegative",
+      "value" : 0
+    }, {
+      "display" : "ThemePaper",
+      "value" : 1
+    }, {
+      "display" : "ThemeOcean",
+      "value" : 2
+    }, {
+      "display" : "ThemeMono",
+      "value" : 3
+    }, {
+      "display" : "ThemeBW",
+      "value" : 4
+    } ],
+    "configMin" : null,
+    "configMax" : null,
+    "configMaxLength" : null
+  }, {
+    "key" : "order",
+    "valueType" : "number",
+    "defaultValue" : 0,
+    "configTitle" : "OrderTitle",
+    "configPrompt" : null,
+    "configType" : "list",
+    "configError" : null,
+    "configHelpUrl" : null,
+    "configReadonly" : false,
+    "configRequired" : false,
+    "configOptions" : [ {
+      "display" : "Order0",
+      "value" : 0
+    }, {
+      "display" : "Order1",
+      "value" : 1
+    }, {
+      "display" : "Order2",
+      "value" : 2
+    }, {
+      "display" : "Order3",
+      "value" : 3
+    } ],
+    "configMin" : null,
+    "configMax" : null,
+    "configMaxLength" : null
+  } ],
+  "supportsLiveValidation" : false,
+  "languages" : {
+    "valyrian" : {
+      "Order2" : "Hour, Min, Sec, Date",
+      "ThemeTitle" : "Theme",
+      "Order3" : "Min, Hour, Sec, Date",
+      "LiveSecSub" : "Also while asleep",
+      "Order0" : "Date, Hour, Min, Sec",
+      "Order1" : "Sec, Min, Hour, Date",
+      "OrderTitle" : "Disc order",
+      "AppName" : "Pi-Clock",
+      "LiveSecTitle" : "Live seconds",
+      "ThemeOcean" : "Ocean",
+      "ThemePaper" : "Paper",
+      "ThemeNegative" : "Negative",
+      "ThemeMono" : "Mono",
+      "ThemeBW" : "Black & White"
+    }
+  }
+}

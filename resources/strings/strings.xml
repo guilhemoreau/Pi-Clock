@@ -1,0 +1,19 @@
+<strings>
+    <string id="AppName">Pi-Clock</string>
+
+    <string id="ThemeTitle">Theme</string>
+    <string id="ThemeNegative">Negative</string>
+    <string id="ThemePaper">Paper</string>
+    <string id="ThemeOcean">Ocean</string>
+    <string id="ThemeMono">Mono</string>
+    <string id="ThemeBW">Black &amp; White</string>
+
+    <string id="OrderTitle">Disc order</string>
+    <string id="Order0">Date, Hour, Min, Sec</string>
+    <string id="Order1">Sec, Min, Hour, Date</string>
+    <string id="Order2">Hour, Min, Sec, Date</string>
+    <string id="Order3">Min, Hour, Sec, Date</string>
+
+    <string id="LiveSecTitle">Live seconds</string>
+    <string id="LiveSecSub">Also while asleep</string>
+</strings>

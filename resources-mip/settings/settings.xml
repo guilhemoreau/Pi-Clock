@@ -1,0 +1,22 @@
+<settings>
+    <setting propertyKey="@Properties.theme" title="@Strings.ThemeTitle">
+        <settingConfig type="list">
+            <listEntry value="0">@Strings.ThemeNegative</listEntry>
+            <listEntry value="1">@Strings.ThemePaper</listEntry>
+            <listEntry value="2">@Strings.ThemeOcean</listEntry>
+            <listEntry value="3">@Strings.ThemeMono</listEntry>
+            <listEntry value="4">@Strings.ThemeBW</listEntry>
+        </settingConfig>
+    </setting>
+    <setting propertyKey="@Properties.order" title="@Strings.OrderTitle">
+        <settingConfig type="list">
+            <listEntry value="0">@Strings.Order0</listEntry>
+            <listEntry value="1">@Strings.Order1</listEntry>
+            <listEntry value="2">@Strings.Order2</listEntry>
+            <listEntry value="3">@Strings.Order3</listEntry>
+        </settingConfig>
+    </setting>
+    <setting propertyKey="@Properties.liveSec" title="@Strings.LiveSecTitle" prompt="@Strings.LiveSecSub">
+        <settingConfig type="boolean"/>
+    </setting>
+</settings>

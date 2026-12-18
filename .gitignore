@@ -1,0 +1,6 @@
+bin/*.prg
+bin/*.debug.xml
+bin/gen/
+bin/internal-mir/
+bin/external-mir/
+*.DS_Store
