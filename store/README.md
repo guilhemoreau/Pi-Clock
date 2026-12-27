@@ -6,14 +6,14 @@ Everything needed to publish on the Connect IQ Store
 | file | use |
 |------|-----|
 | `../bin/Pi-Clock.iq` | app package (release build, all devices). Rebuild with the command below before uploading. |
-| `icon-500.png` | store cover image (500×500, < 300 KB) |
-| `hero-1440x720.png` | optional hero image for the mobile store (1440×720, < 2 MB) |
+| `screenshots-v3/` | **the store page**, from the studio mockups: five screenshots (1000 px, < 150 KB), hero (1440×720, < 2 MB), cover (500×500, < 300 KB) |
+| `icon-500.png`, `hero-1440x720.png` | the first cover and hero (November 2026) |
 | `screenshots/theme-*.png` | one screenshot per theme (Forerunner 245 simulator, 10:47:38 on 26 Nov) |
 | `screenshots/order-*.png` | the four disc orders (Negative theme) |
 | `screenshots/fenix3-negative.png` | fenix 3 rendering (14-colour palette) |
 | `captures/` | raw CIQ simulator window captures (fenix 9 Pro Solar 51 mm, fenix 3) |
-| `marketing/` | 2000 px step images + hero + cover, for communication |
-| `screenshots-v2/` | the same five steps at 1000 px, < 150 KB: **the store screenshots** |
+| `marketing/` | the same images at 2000 px and one for each theme, for communication |
+| `screenshots-v2/` | the store screenshots of November 2026, from the simulator |
 | `listing.md` | title, descriptions, What's New, category |
 
 Rebuild the package:
@@ -37,11 +37,11 @@ Dashboard › Uploaded Apps › Get Started (`apps.garmin.com/developer/upload`)
 
 **Step 2, Enter Details** (appears once the `.iq` is validated):
 - Title (≤ 50), Description (≤ 4000), What's New: from `listing.md`
-- Hero image: `hero-1440x720.png`
+- Hero image: `screenshots-v3/hero-1440x720.jpg`
 - Category: Geek (it has no subcategories)
 - Collects user data: No. ANT+: No. Regional limits: No.
-- Cover image: `icon-500.png`. Device icons: No.
-- Screen images: **5 at most**, each < 150 KB. Used: theme-1..4 and order-2.
+- Cover image: `screenshots-v3/cover-500.jpg`. Device icons: No.
+- Screen images: **5 at most**, each < 150 KB. Used: `screenshots-v3/1` to `5`, in this order.
 - Email address: **public** contact for the listing. Garmin advises against a personal address.
 - Review notification: Yes.
 - App Migration: **No**. `monkey.jungle` picks the source path per device, so a
@@ -76,14 +76,18 @@ faces can't use trial mode.
 
 ## Images
 
-`tools/make_marketing.py` builds every image from `captures/`:
-- `marketing/`: 2000 px images for communication
-  - 1 how to read it
-  - 2 themes (all five, 3 + 2 grid)
-  - 3 disc order
-  - 4–7 beauty shots: Negative, Paper, Ocean, Mono
-  - also the hero (1440×720) and the cover (500 px)
-- `screenshots-v2/`: the same seven at 1000 px, under 150 KB each. The store takes 5 at most.
+`tools/make_marketing.py` builds every image from `mockups/`; it adds the titles and the labels:
+
+```
+tools/mockup/series.sh store-front store-lineup store-themes store-orders      # only if the model or the light changed
+uv run --with pillow python tools/make_marketing.py
+```
+
+- `marketing/`, 2000 px: 1 how to read it, 2 the five themes, 3 the disc orders, 4 to 8 one picture for each theme, the hero and the cover
+- `screenshots-v3/`, for the store: 1 Paper, 2 how to read it, 3 the five themes, 4 macro, 5 the disc orders, the hero and the cover
+
+The `store-` mockups show 2 April 2026, 10:08:40: every pie is still growing and ends at a different angle, so each dot of
+"how to read it" sits on its own pie.
 
 **Captures:** fenix 9 Pro Solar 51 mm simulator, using `pcrun.sh`.
 - Mode `busy` is frozen at 26 Nov 10:47:38. The Black & White capture (`fenix9pro51-t4o0.png`, 2026-11-21) used the same frozen time: in a test copy, `PieFace.compute()` is patched after `sec = clk.sec;` with fixed f/lap values (f = 329.45/365, (10+47.63/60)/12, 47.63/60, 38/60; laps 0,0,0,1).
@@ -95,13 +99,16 @@ On the store's edit form, "Change" doesn't save a new screenshot. Delete the old
 
 3D renders of a fenix 9 Pro Solar 51 mm in titanium, modelled in `tools/mockup/watch.py` (Blender 5.1, no outside model or
 photo). The front follows Garmin's own device image, the sides follow photographs in reviews. The face is drawn by
-`tools/mockup/face.py` with the rules and the 64 colours of the watch, at its 280 px. All show 14 July 2026, 02:35:52.
+`tools/mockup/face.py` with the rules and the 64 colours of the watch, at its 280 px. All show 14 July 2026, 02:35:52, except
+`store-`, `negative-` and `ocean-`.
 
 - Files: `THEME-SHOT.jpg`, 3200 x 4000. Themes: paper, mono, bw. Shots: front, three-quarter, profile, macro.
 - `clasp.jpg`, 3200 x 4000: from behind, the buckle. The band follows Garmin's 26 mm QuickFit silicone band.
 - The three themes together, landscape, 4200 x 2800: `trio.jpg` (one in front, two turned) and `lineup.jpg` (side by side, facing the camera).
 - Each picture is also a Blender file in `mockups/blender/`: open it, press F12.
 - `mockups/negatives/`: what Blender renders, linear EXR without any effect. `tools/mockup/develop.py` makes the prints from them.
+- `lineup-4x5`, `bw-macro-9x16`, `paper-three-quarter-9x16`: the Instagram formats of 27 December 2026, from the model before its
+  edges were softened. `watch.py` makes such formats with `--ratio`, `--zoom` and `--rise`.
 - `mockups/fenix-3/`: the first series, on a fenix 3 with its 14 colours.
 
 All of it again, or only some pictures (`WIDTH`, `SAMPLES` and `OUT` make a quick try elsewhere):

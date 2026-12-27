@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Draw the watch face as the fenix 9 Pro Solar 51 mm shows it: 280 px, 64 colours.
 
-    python3 tools/mockup/face.py Paper "2026-05-19 10:08:42" out.png [scale]
+    python3 tools/mockup/face.py Paper "2026-05-19 10:08:42" out.png [scale [order]]
 
 Same rules as source/common/PieFace.mc, colours read from source/mip64/Mix.mc.
+The order goes from the outer disc to the centre, d h m s: "smhd" puts the seconds outside.
 With a scale, each pixel becomes a cell with its gaps, for macro renders.
 """
 import datetime
@@ -61,7 +62,8 @@ def cells(im, s):
 
 if __name__ == "__main__":
     theme, when, out = sys.argv[1:4]
-    im = face(theme, when)
+    order = ["dhms".index(k) for k in sys.argv[5]] if len(sys.argv) > 5 else (0, 1, 2, 3)
+    im = face(theme, when, order)
     if len(sys.argv) > 4:
         im = cells(im, int(sys.argv[4]))
     Image.fromarray(im).save(out)

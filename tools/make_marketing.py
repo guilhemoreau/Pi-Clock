@@ -1,240 +1,118 @@
-"""Build the store / communication images from simulator captures.
+#!/usr/bin/env python3
+"""The store and communication images, from the studio mockups.
 
-Input:  store/captures/*.png  (CIQ simulator window captures, see store/README.md)
-Output: store/marketing/*.png       2000 px, for communication
-        store/screenshots-v2/*      1000 px, < 150 KB, for the Connect IQ store
+    tools/mockup/series.sh          # the mockups, if they changed
+    uv run --with pillow python tools/make_marketing.py
+
+Input:  store/mockups/*.jpg
+Output: store/marketing/        2000 px, for communication, with the hero and the cover
+        store/screenshots-v3/   for the Connect IQ store: five screenshots (1000 px, under 150 KB), hero 1440 x 720, cover 500 px
 """
 import math
 import os
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-ROOT = os.path.join(os.path.dirname(__file__), '..', 'store')
-CAP = os.path.join(ROOT, 'captures')
-BG_EDGE = (8, 8, 10)
-BG_GLOW = (34, 34, 40)
-FG = (240, 240, 240)
-DIM = (130, 130, 138)
+from PIL import Image, ImageDraw, ImageFont
 
-# watch screen inside a fenix 9 Pro 51 mm capture (x0, y0, x1, y1)
-F9_SCREEN = (145, 317, 702, 874)
-# pie radius fractions per rank (PieFace.configure)
-FR = [1.0, 0.7706, 0.5413, 0.3119]
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "store")
+STORE, MARKETING = os.path.join(ROOT, "screenshots-v3"), os.path.join(ROOT, "marketing")
+FG, DIM = (240, 240, 240), (165, 165, 172)
+S = 2       # text is drawn at twice the size
 
 
 def font(size):
-    for p in ['/System/Library/Fonts/Supplemental/Futura.ttc',
-              '/System/Library/Fonts/Helvetica.ttc']:
-        try:
-            return ImageFont.truetype(p, size)
-        except Exception:
-            pass
-    return ImageFont.load_default()
+    return ImageFont.truetype("/System/Library/Fonts/Supplemental/Futura.ttc", size * S)
 
 
-def background(W, H, glow=None):
-    """Near-black with a soft radial glow (centre x, y, radius)."""
-    gx, gy, gr = glow or (W / 2, H / 2, max(W, H) * 0.55)
-    small = Image.new('RGB', (W // 8, H // 8))
-    px = small.load()
-    for y in range(small.height):
-        for x in range(small.width):
-            t = min(1.0, math.hypot(x * 8 - gx, y * 8 - gy) / gr)
-            t = t * t * (3 - 2 * t)
-            px[x, y] = tuple(round(BG_GLOW[i] * (1 - t) + BG_EDGE[i] * t) for i in range(3))
-    return small.resize((W, H), Image.BICUBIC)
+def mockup(name, box=None):
+    """A mockup, or a square of it (left, top, side: shares of the width), at 2000 px."""
+    im = Image.open(os.path.join(ROOT, "mockups", name + ".jpg")).convert("RGB")
+    if box:
+        x, y, side = (round(v * im.width) for v in box)
+        im = im.crop((x, y, x + side, y + side))
+    return im.resize((1000 * S, 1000 * S), Image.LANCZOS)
 
 
-def watch(name, crop=(3, 60, None, 1150)):
-    """Simulator capture -> watch with a clean alpha matte."""
-    im = Image.open(os.path.join(CAP, name)).convert('RGB')
-    x1 = crop[2] or im.width - 3
-    y1 = min(crop[3], im.height - 64)
-    im = im.crop((crop[0], crop[1], x1, y1))
-    key = im.copy()
-    for c in [(0, 0), (im.width - 1, 0), (0, im.height - 1), (im.width - 1, im.height - 1)]:
-        ImageDraw.floodfill(key, c, (255, 0, 255), thresh=60)
-    mask = Image.new('L', im.size, 0)
-    kp, mp = key.load(), mask.load()
-    for y in range(im.height):
-        for x in range(im.width):
-            mp[x, y] = 0 if kp[x, y] == (255, 0, 255) else 255
-    # eat the light fringe left by the white window, then soften the edge
-    mask = mask.filter(ImageFilter.MinFilter(5)).filter(ImageFilter.GaussianBlur(1.2))
-    out = im.convert('RGBA')
-    out.putalpha(mask)
-    bb = mask.getbbox()
-    w = out.crop(bb)
-    w.offset = (crop[0] + bb[0], crop[1] + bb[1])
-    return w
+def text(d, x, y, words, size, colour, anchor="mm"):
+    d.text((x * S, y * S), words, font=font(size), fill=colour, anchor=anchor)
 
 
-def fit(im, h):
-    out = im.resize((round(im.width * h / im.height), h), Image.LANCZOS)
-    out.scale = h / im.height
-    out.offset = getattr(im, 'offset', (0, 0))
-    return out
-
-
-def place(canvas, w, x, y):
-    """Paste a watch with a soft contact shadow."""
-    a = w.split()[3]
-    sh = Image.new('L', (w.width + 200, w.height + 200), 0)
-    sh.paste(a, (100, 100))
-    sh = sh.filter(ImageFilter.GaussianBlur(max(8, w.height // 40)))
-    sh = sh.point(lambda v: v * 0.75)
-    black = Image.new('RGB', sh.size, (0, 0, 0))
-    canvas.paste(black, (x - 100, y - 100 + w.height // 45), sh)
-    canvas.paste(w, (x, y), w)
-
-
-def centred(d, txt, y, f, col, W):
-    d.text(((W - d.textlength(txt, font=f)) / 2, y), txt, font=f, fill=col)
-
-
-def titled(title, W=2000, H=2000):
-    im = background(W, H, (W / 2, H * 0.56, W * 0.62))
+def how_to_read():
+    im = mockup("store-front")
     d = ImageDraw.Draw(im)
-    centred(d, title, 110, font(104), FG, W)
-    return im, d
-
-
-# 1 -- how to read it: each dot sits just inside the leading edge of its pie.
-# Capture "read": 2 Apr 10:08:40, every pie on a growing lap.
-# label heights, in screen radii from the centre (date, hour, minute, seconds)
-LABEL_DY = [0.45, -0.55, -0.55, 0.45]
-READ_F = [91.42 / 365.0, (10 + 8.667 / 60) / 12, 8.667 / 60, 40 / 60]
-
-
-def step_read():
-    im, d = titled('Four pies. One time.')
-    w = watch('fenix9pro51-read.png')
-    h = 1420
-    wf = fit(w, h)
-    x0 = (im.width - wf.width) // 2
-    y0 = 380
-    place(im, wf, x0, y0)
-    s = wf.scale
-    ox, oy = w.offset
-    cx = x0 + ((F9_SCREEN[0] + F9_SCREEN[2]) / 2 - ox) * s
-    cy = y0 + ((F9_SCREEN[1] + F9_SCREEN[3]) / 2 - oy) * s
-    R = (F9_SCREEN[2] - F9_SCREEN[0]) / 2 * s
-    # rank i band runs from FR[i+1] to FR[i]; order 0: date, hour, minute, seconds
-    mids = [(FR[0] + FR[1]) / 2, (FR[1] + FR[2]) / 2, (FR[2] + FR[3]) / 2, FR[3] * 0.62]
-    back = [9, 9, 10, 22]  # degrees behind the tip
-    names = ['Date', 'Hour', 'Minute', 'Seconds']
-    f = font(68)
-    for k in range(4):
-        a = math.radians(READ_F[k] * 360 - back[k])
-        px = cx + mids[k] * R * math.sin(a)
-        py = cy - mids[k] * R * math.cos(a)
-        right = math.sin(a) > 0
-        lx = x0 + wf.width + 30 if right else x0 - 30
-        ly = cy + LABEL_DY[k] * R
-        tw = d.textlength(names[k], font=f)
-        ex = lx - 60 if right else lx + 60
-        d.line([(px, py), (ex, ly), (lx, ly)], fill=FG, width=4, joint='curve')
-        d.ellipse((px - 13, py - 13, px + 13, py + 13), fill=FG, outline=(0, 0, 0), width=5)
-        tx = lx + 22 if right else lx - 22 - tw
-        d.text((tx, ly - 44), names[k], font=f, fill=FG)
+    text(d, 500, 90, "Four pies. One time.", 52, FG)
+    # 2 April, 10:08:40: name, share of the circle, distance of the dot, degrees behind the tip, height of the label
+    radius = 188
+    for name, f, r, back, up in [("Date", 91.42 / 365, 0.885, 9, 0.45), ("Hour", (10 + 8.667 / 60) / 12, 0.655, 9, -0.55),
+                                 ("Minute", 8.667 / 60, 0.427, 10, -0.55), ("Seconds", 40 / 60, 0.193, 22, 0.45)]:
+        a = math.radians(f * 360 - back)
+        x, y = 500 + r * radius * math.sin(a), 500 - r * radius * math.cos(a)
+        side = 1 if math.sin(a) > 0 else -1
+        lx, ly = 500 + side * 285, 500 + up * radius
+        d.line([(x * S, y * S), ((lx - side * 30) * S, ly * S), (lx * S, ly * S)], fill=FG, width=2 * S, joint="curve")
+        d.ellipse([(x - 6.5) * S, (y - 6.5) * S, (x + 6.5) * S, (y + 6.5) * S], fill=FG, outline=(0, 0, 0), width=5)
+        text(d, lx + side * 11, ly, name, 34, FG, "lm" if side > 0 else "rm")
     return im
 
 
-def grid(title, items, labels, lsize=52, h=700, per_row=2, gap_x=120, gap_y=150):
-    """Watches in rows of per_row, each row centred (a short last row too)."""
-    im, d = titled(title)
-    ws = [fit(watch(n), h) for n in items]
-    cw = ws[0].width
-    f = font(lsize)
-    for i, w in enumerate(ws):
-        row, col = divmod(i, per_row)
-        n = min(per_row, len(ws) - row * per_row)
-        x0 = (im.width - n * cw - (n - 1) * gap_x) // 2
-        x = x0 + col * (cw + gap_x)
-        y = 330 + row * (h + gap_y)
-        place(im, w, x, y)
-        centred_x = x + w.width / 2
-        d.text((centred_x - d.textlength(labels[i], font=f) / 2, y + h + 22), labels[i], font=f, fill=DIM)
-    return im
-
-
-def step_themes():
-    return grid('Five themes',
-                ['fenix9pro51-t0o0.png', 'fenix9pro51-t1o0.png', 'fenix9pro51-t2o0.png',
-                 'fenix9pro51-t3o0.png', 'fenix9pro51-t4o0.png'],
-                ['Negative', 'Paper', 'Ocean', 'Mono', 'Black & White'],
-                h=640, per_row=3, gap_x=100, gap_y=160)
-
-
-def step_orders():
-    return grid('Your disc order',
-                ['fenix9pro51-t0o0.png', 'fenix9pro51-t0o1.png', 'fenix9pro51-t0o2.png', 'fenix9pro51-t0o3.png'],
-                ['Date · Hour · Min · Sec', 'Sec · Min · Hour · Date', 'Hour · Min · Sec · Date', 'Min · Hour · Sec · Date'],
-                44)
-
-
-def beauty(capture, name):
-    W = H = 2000
-    im = background(W, H, (W / 2, H * 0.47, W * 0.6))
+def group(name, title, labels, size):
+    im = mockup(name)
     d = ImageDraw.Draw(im)
-    w = fit(watch(capture), 1700)
-    place(im, w, (W - w.width) // 2, 90)
-    centred(d, name, 1860, font(56), DIM, W)
+    text(d, 500, 90, title, 52, FG)
+    for x, y, words in labels:
+        text(d, x, y, words, size, DIM)
     return im
 
 
-def hero():
-    W, H = 1440, 720
-    im = background(W, H, (1030, 360, 760))
-    d = ImageDraw.Draw(im)
-    d.text((90, 210), 'Pi-Clock', font=font(130), fill=FG)
-    d.text((95, 380), 'Time in four pies.', font=font(50), fill=DIM)
-    d.text((95, 445), 'No digits, no hands.', font=font(50), fill=DIM)
-    ws = [fit(watch(n), 540) for n in ['fenix9pro51-t1o0.png', 'fenix9pro51-t0o1.png', 'fenix9pro51-t2o0.png']]
-    x = 615
-    # back to front: outer ones first, the middle one on top
-    for i in (0, 2, 1):
-        place(im, ws[i], x + i * 190, 80 if i % 2 == 0 else 120)
+def themes():
+    x, top, low = (205, 500, 795), 503, 896
+    return group("store-themes", "Five themes", [
+        (x[0], top, "Negative"), (x[1], top, "Paper"), (x[2], top, "Ocean"),
+        (352, low, "Mono"), (648, low, "Black & White")], 26)
+
+
+def orders():
+    return group("store-orders", "Your disc order", [
+        (318, 503, "Date · Hour · Min · Sec"), (682, 503, "Sec · Min · Hour · Date"),
+        (318, 896, "Hour · Min · Sec · Date"), (682, 896, "Min · Hour · Sec · Date")], 24)
+
+
+def beauty(name, box, theme):
+    im = mockup(name, box)
+    text(ImageDraw.Draw(im), 500, 945, theme, 26, DIM)
     return im
 
 
-def cover():
-    im = background(500, 500, (250, 240, 300))
-    w = fit(watch('fenix9pro51-t0o1.png'), 470)
-    place(im, w, (500 - w.width) // 2, 15)
-    return im
-
-
-def save_store(im, path, limit=150_000):
-    small = im.resize((1000, 1000), Image.LANCZOS).convert('RGB')
-    for q in (90, 85, 80, 75):
-        small.save(path, quality=q, optimize=True)
+def save(im, name, size, limit):
+    path = os.path.join(STORE, name)
+    im = im.resize(size, Image.LANCZOS)
+    for q in range(94, 60, -2):
+        im.save(path, quality=q, optimize=True, subsampling=0)
         if os.path.getsize(path) <= limit:
             break
-    return path, os.path.getsize(path)
+    else:
+        raise SystemExit(f"{name}: over {limit} bytes")
+    print(name, size, os.path.getsize(path), "quality", q)
 
 
 def main():
-    mk = os.path.join(ROOT, 'marketing')
-    st = os.path.join(ROOT, 'screenshots-v2')
-    for dname in (mk, st):
-        os.makedirs(dname, exist_ok=True)
-        for f in os.listdir(dname):
-            os.remove(os.path.join(dname, f))
-    images = [('1-how-to-read', step_read), ('2-themes', step_themes), ('3-disc-order', step_orders),
-              ('4-negative', lambda: beauty('fenix9pro51-t0o2.png', 'Negative')),
-              ('5-paper', lambda: beauty('fenix9pro51-t1o3.png', 'Paper')),
-              ('6-ocean', lambda: beauty('fenix9pro51-t2o1.png', 'Ocean')),
-              ('7-mono', lambda: beauty('fenix9pro51-t3o1.png', 'Mono'))]
-    for name, fn in images:
-        im = fn()
-        im.save(os.path.join(mk, name + '.png'), optimize=True)
-        p, n = save_store(im, os.path.join(st, name + '.jpg'))
-        print(os.path.basename(p), n)
-    h = hero()
-    h.save(os.path.join(mk, 'hero-1440x720.png'), optimize=True)
-    cover().save(os.path.join(mk, 'cover-500.png'), optimize=True)
-    print('hero', os.path.getsize(os.path.join(mk, 'hero-1440x720.png')))
+    os.makedirs(STORE, exist_ok=True)
+    os.makedirs(MARKETING, exist_ok=True)
+    read, five, order = how_to_read(), themes(), orders()
+    turned, macro = (0.09, 0.16, 0.84), (0, 0.06, 1)
+    lineup = Image.open(os.path.join(ROOT, "mockups", "store-lineup.jpg")).convert("RGB")
+    cover = mockup("store-front", (0.2, 0.2, 0.6))
+    for name, im in [("1-how-to-read", read), ("2-themes", five), ("3-disc-order", order),
+                     ("4-negative", beauty("negative-three-quarter", turned, "Negative")), ("5-paper", beauty("paper-three-quarter", turned, "Paper")),
+                     ("6-ocean", beauty("ocean-profile", turned, "Ocean")), ("7-mono", mockup("mono-macro", macro)),
+                     ("8-black-white", beauty("bw-front", (0.08, 0.205, 0.84), "Black & White")),
+                     ("hero-1440x720", lineup.resize((1440, 720), Image.LANCZOS)), ("cover-500", cover.resize((500, 500), Image.LANCZOS))]:
+        im.save(os.path.join(MARKETING, name + ".png"), optimize=True)
+    for name, im in [("1-paper", mockup("paper-three-quarter", turned)), ("2-how-to-read", read), ("3-themes", five),
+                     ("4-macro", mockup("mono-macro", macro)), ("5-disc-order", order)]:
+        save(im, name + ".jpg", (1000, 1000), 148_000)
+    save(lineup, "hero-1440x720.jpg", (1440, 720), 1_900_000)
+    save(cover, "cover-500.jpg", (500, 500), 290_000)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

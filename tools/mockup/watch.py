@@ -19,10 +19,13 @@ from mathutils import Matrix, Vector
 ap = argparse.ArgumentParser()
 ap.add_argument("shot")
 ap.add_argument("out")
-ap.add_argument("--face", required=True, nargs="+", help="one image, or three for the groups: centre, left, right")
+ap.add_argument("--face", required=True, nargs="+", help="one image, or one for each watch of a group (trio, lineup: centre, left, right)")
 ap.add_argument("--width", type=int, default=1600)
 ap.add_argument("--samples", type=int, default=256)
 ap.add_argument("--save")
+ap.add_argument("--ratio", help="another format, width:height, such as 9:16")
+ap.add_argument("--zoom", type=float, default=1.0, help="longer or shorter lens, to fill that format")
+ap.add_argument("--rise", type=float, default=0.0, help="moves the frame down (the watch goes up), share of the long side")
 A = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -121,11 +124,23 @@ def grained(name, color, rough, scale, dist, **more):
     return m
 
 
+def worn(m, radius):
+    """The edges of a real object are never perfect: light turns around them, also where two cuts meet."""
+    t, b, new = nodes(m)
+    edge = new("ShaderNodeBevel", samples=8)
+    edge.inputs["Radius"].default_value = radius
+    bump = b.inputs["Normal"].links[0].from_node
+    t.links.new(edge.outputs[0], bump.inputs["Normal"])
+    return m
+
+
 BEZEL_METAL = brushed("bezel titanium", (0.62, 0.60, 0.575), 0.25, 0.22)
 CAP = brushed("button titanium", (0.60, 0.58, 0.555), 0.27, 0.22)
 SCREW = brushed("screw titanium", (0.66, 0.645, 0.62), 0.2, 0.15)
 BODY = grained("blasted titanium", (0.52, 0.505, 0.485), 0.40, 22, 0.006, metal=1.0)
 RUBBER = grained("strap", (0.050, 0.049, 0.047), 0.5, 7, 0.02)
+for metal, radius in ((BEZEL_METAL, 0.08), (CAP, 0.10), (SCREW, 0.05), (BODY, 0.12)):
+    worn(metal, radius)
 RING = grained("dial ring", (0.004, 0.004, 0.0045), 0.4, 14, 0.002)
 INK = material("print", (0.62, 0.62, 0.62), 0.5, Emission_Color=(1, 1, 1, 1), Emission_Strength=0.035)
 GREY_INK = material("grey print", (0.26, 0.265, 0.275), 0.5, Emission_Color=(1, 1, 1, 1), Emission_Strength=0.012)
@@ -239,7 +254,7 @@ def cut(o, cutters):
 
 
 # inside to outside: lip, narrow flat ring, wide brushed slope, upright side
-BEZEL = rounded([(20.40, -1.3), (20.40, 0.10), (20.58, 0.28), (21.62, 0.20), (22.80, -0.62), (23.05, -0.95), (23.05, -3.0), (22.7, -3.3)], 0.12, 6)
+BEZEL = rounded([(20.40, -1.3), (20.40, 0.10), (20.58, 0.28), (21.62, 0.20), (22.80, -0.62), (23.05, -0.95), (23.05, -3.0), (22.7, -3.3)], 0.20, 6)
 
 
 def text(body, size, mat, place, spacing=1.0, inward=False, r=20.0, deg=0.0, depth=0.012, surface=None, wide=1.0):
@@ -292,7 +307,7 @@ def prism(name, outline, z0, z1, mat, bevel=0.0):
 def soften(o, width, angle=25):
     """Machined metal has no sharp edge: a thin bevel that catches the light, the faces stay flat."""
     m = o.modifiers.new("bevel", "BEVEL")
-    m.width, m.segments, m.limit_method, m.angle_limit, m.use_clamp_overlap = width, 3, "ANGLE", math.radians(angle), True
+    m.width, m.segments, m.limit_method, m.angle_limit, m.use_clamp_overlap = width, 4, "ANGLE", math.radians(angle), True
     w = o.modifiers.new("flat faces", "WEIGHTED_NORMAL")
     w.keep_sharp, w.weight = False, 100
     o.data.polygons.foreach_set("use_smooth", [True] * len(o.data.polygons))
@@ -402,6 +417,7 @@ def body():
     for hand in (1, -1):
         slice_off(o, Vector((22.85 * hand, 0, -5.0)), Vector((0.70 * hand, 0, 0.71)))
         slice_off(o, Vector((22.85 * hand, 0, -11.6)), Vector((0.6 * hand, 0, -0.8)))
+    soften(o, 0.24)         # before the holes: their small edges would hold the bevel back
     cutters = []
     for e in (1, -1):
         cutters.append(prism("between the lugs", [(-11.75, 18.2 * e), (11.75, 18.2 * e), (11.75, 30 * e), (-11.75, 30 * e)], -20, 2, BODY))
@@ -464,6 +480,7 @@ def guard():
     outer = [(23.35, 9.0), (23.85, 8.4), (24.75, 4.7), (24.42, 3.5), (24.5, 0), (24.28, -3.4), (23.55, -7.0), (22.85, -9.0)]
     inner = [(21.8, -9.0), (22.4, -5), (22.6, 0), (22.4, 5), (21.8, 9.0)]
     o = prism("guard", outer + inner, -11.0, -5.7, CAP)
+    soften(o, 0.28)
     pockets = []
     for deg, r in ((72.5, 24.35), (105.5, 24.0)):
         c = lathe("pocket", [(0.0001, -0.62), (1.18, -0.62), (1.18, 2), (0.0001, 2)], CAP, segments=96)
@@ -683,7 +700,7 @@ def world(color, strength):
 # cards: (side, height, size, strength), side in degrees from the camera, negative to the left; beyond 90 it is behind the watch.
 SHOTS = {
     "front": dict(lean=6, turn=0, cam=dict(pos=(0, -620, 30), look=(0, 0, 0), lens=215, opening=17, focus=(0, 0, 0)),
-                  cards=[(-74, 40, (150, 280), 6), (74, 20, (80, 260), 3), (-125, 30, (60, 240), 15), (125, 30, (60, 240), 15), (-40, 700, (300, 300), 7), (0, -520, (300, 200), 5), (180, 230, (150, 60), 24)]),
+                  cards=[(-74, 40, (150, 280), 6), (74, 20, (80, 260), 3), (-125, 30, (60, 240), 15), (125, 30, (60, 240), 15), (-40, 700, (300, 300), 7), (0, -520, (300, 200), 5), (180, 230, (150, 60), 11)]),
     "three-quarter": dict(lean=9, turn=-32, floor=True, cam=dict(pos=(0, -560, 75), look=(9, 14, -5), lens=172, opening=15, focus=(0, 0, 0)),
                           cards=[(-125, 40, (150, 260), 8), (-10, 600, (420, 300), 9), (38, 30, (70, 240), 3), (112, 40, (110, 260), 5), (175, 230, (170, 70), 22)]),
     # the right side: buttons, plate, lugs
@@ -698,11 +715,18 @@ SHOTS = {
     # three watches, three themes: the landscape pictures
     "trio": dict(lean=8, turn=0, floor=True, wide=True, sets=[((0, 0, 0), 0), ((-54, 62, 0), 24), ((54, 62, 0), -24)],
                  cam=dict(pos=(0, -640, 70), look=(0, 20, -6), lens=118, opening=6, focus=(0, 0, 0)),
-                 cards=[(-78, 40, (170, 280), 8), (78, 30, (120, 260), 6), (0, 700, (520, 340), 10), (-125, 40, (60, 260), 14), (125, 40, (60, 260), 14), (180, 240, (220, 60), 22)]),
+                 cards=[(-78, 40, (170, 280), 8), (78, 30, (120, 260), 6), (0, 700, (520, 340), 10), (-125, 40, (60, 260), 14), (125, 40, (60, 260), 14), (180, 240, (220, 60), 13)]),
     # side by side, facing the camera
     "lineup": dict(lean=6, turn=0, floor=True, wide=True, sets=[((0, 0, 0), 0), ((-61, 0, 0), 0), ((61, 0, 0), 0)],
                    cam=dict(pos=(0, -1150, 60), look=(0, 0, -4), lens=192, opening=9, focus=(0, 0, 0)),
-                   cards=[(-78, 40, (170, 280), 7), (78, 30, (120, 260), 5), (0, 700, (620, 340), 10), (-125, 40, (60, 260), 14), (125, 40, (60, 260), 14), (180, 240, (320, 60), 22)]),
+                   cards=[(-78, 40, (170, 280), 7), (78, 30, (120, 260), 5), (0, 700, (620, 340), 10), (-125, 40, (60, 260), 14), (125, 40, (60, 260), 14), (180, 240, (320, 60), 11)]),
+    # for the store, hanging in the dark: the five themes, the four orders of the discs
+    "themes": dict(lean=6, turn=0, sets=[((-65, 0, 46), 0), ((0, 0, 46), 0), ((65, 0, 46), 0), ((-32.5, 0, -46), 0), ((32.5, 0, -46), 0)],
+                   cam=dict(pos=(0, -1150, 20), look=(0, 0, 7), lens=182, opening=9, focus=(0, 0, 0)),
+                   cards=[(-74, 40, (170, 340), 6), (74, 20, (110, 320), 4), (-125, 30, (60, 300), 15), (125, 30, (60, 300), 15), (-40, 700, (360, 360), 7), (0, -520, (300, 200), 5), (180, 230, (320, 60), 11)]),
+    "orders": dict(lean=6, turn=0, sets=[((-40, 0, 46), 0), ((40, 0, 46), 0), ((-40, 0, -46), 0), ((40, 0, -46), 0)],
+                   cam=dict(pos=(0, -1150, 20), look=(0, 0, 7), lens=182, opening=9, focus=(0, 0, 0)),
+                   cards=[(-74, 40, (170, 340), 6), (74, 20, (110, 320), 4), (-125, 30, (60, 300), 15), (125, 30, (60, 300), 15), (-40, 700, (360, 360), 7), (0, -520, (300, 200), 5), (180, 230, (320, 60), 11)]),
 }
 
 
@@ -734,6 +758,8 @@ def studio(shot):
         m = grained("stone", (0.012, 0.012, 0.0125), 0.24, 0.12, 0.15)
         add("floor", [(-900, -900, z), (900, -900, z), (900, 415, z), (-900, 415, z)], [(0, 1, 2, 3)], m, smooth=False)
     camera(**s["cam"])
+    scene.camera.data.lens *= A.zoom
+    scene.camera.data.shift_y -= A.rise
 
 
 def check():
@@ -759,6 +785,9 @@ def render(shot):
     c.max_bounces, c.transparent_max_bounces = 10, 12
     c.sample_clamp_indirect = 6
     r.resolution_x, r.resolution_y = A.width, A.width * 2 // 3 if SHOTS.get(shot, {}).get("wide") else A.width * 5 // 4
+    if A.ratio:
+        a, b = map(float, A.ratio.split(":"))
+        r.resolution_y = round(A.width * b / a)
     r.resolution_percentage = 100
     scene.view_settings.view_transform = "Khronos PBR Neutral"  # made for products: keeps the colours of the screen
     r.image_settings.file_format = "PNG"
