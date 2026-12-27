@@ -90,3 +90,46 @@ faces can't use trial mode.
 - Mode `read` is 2 Apr 10:08:40. Every pie is on a growing lap and ends at a different angle, so the dots in image 1 each sit on their own pie.
 
 On the store's edit form, "Change" doesn't save a new screenshot. Delete the old one with its X, then add the new one with Add Images, one file at a time.
+
+## Studio mockups (`mockups/`)
+
+3D renders of a fenix 9 Pro Solar 51 mm in titanium, modelled in `tools/mockup/watch.py` (Blender 5.1, no outside model or
+photo). The front follows Garmin's own device image, the sides follow photographs in reviews. The face is drawn by
+`tools/mockup/face.py` with the rules and the 64 colours of the watch, at its 280 px. All show 14 July 2026, 02:35:52.
+
+- Files: `THEME-SHOT.jpg`, 3200 x 4000. Themes: paper, mono, bw. Shots: front, three-quarter, profile, macro.
+- `clasp.jpg`, 3200 x 4000: from behind, the buckle. The band follows Garmin's 26 mm QuickFit silicone band.
+- The three themes together, landscape, 4200 x 2800: `trio.jpg` (one in front, two turned) and `lineup.jpg` (side by side, facing the camera).
+- Each picture is also a Blender file in `mockups/blender/`: open it, press F12.
+- `mockups/negatives/`: what Blender renders, linear EXR without any effect. `tools/mockup/develop.py` makes the prints from them.
+- `mockups/fenix-3/`: the first series, on a fenix 3 with its 14 colours.
+
+All of it again, or only some pictures (`WIDTH`, `SAMPLES` and `OUT` make a quick try elsewhere):
+
+```
+tools/mockup/series.sh
+tools/mockup/series.sh lineup clasp
+```
+
+The same, step by step:
+
+```
+python3 tools/mockup/face.py Paper "2026-07-14 02:35:52" /tmp/face.png 32        # Paper, Mono or "B&W"; needs numpy and pillow
+/Applications/Blender.app/Contents/MacOS/Blender -b --python tools/mockup/watch.py -- front /tmp/front.exr --face /tmp/face.png --width 3200 --samples 300 --save /tmp/front.blend
+uv run tools/mockup/develop.py /tmp/front.exr --to /tmp
+```
+
+`trio` and `lineup` take three images after `--face`: centre, left, right. `check` is a flat front view, to lay over Garmin's image.
+If Blender stops without saving, set `CYCLES_METAL_DISABLE_BINARY_ARCHIVES=1` before it: a fault of its shader cache on the Mac.
+
+### Development
+
+The look of medium format film, made by `develop.py` in the order of a camera. Every value is in `LOOK`, at the top of the file;
+`--set grain=0.03 fringe=0` changes some for one run, 0 turns a step off.
+
+1. Lens: chromatic aberration (`fringe`, about one pixel, only towards the corners), softer and darker corners.
+2. Film: a little light that spreads (`bloom`) and comes back red (`halation`), highlights that roll off early (`shoulder`), so the
+   bright metal keeps its shape.
+3. Print: local contrast (`presence`), then the colours of a film stock (`stock`), Kodak 5205 printed on Fuji 3510, read from
+   Photoshop. Saturated colours are left alone: they are the ones of the watch face. `--stock "FILE.cube"` takes another one.
+4. Grain: clumps of about half a pixel, strong in the shadows, light in the midtones, almost none in the whites (0.8, 0.5, 0.1).
